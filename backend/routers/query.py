@@ -3,13 +3,14 @@ from typing import Any, AsyncIterable, Mapping, Sequence
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from backend.chroma import get_vector_store
-from ollama import AsyncClient, ChatResponse
+from ollama import AsyncClient, ChatResponse, ResponseError
 from ollama import chat
 import re
 import json
 
 from backend.database import get_session
 from backend.models import Message, Notebook, Source
+from backend.providers import get_client
 from backend.settings import get_settings
 
 router = APIRouter(prefix="/query")
@@ -29,10 +30,21 @@ async def ask(
     question = conversation[-1].content
     collection = await get_vector_store(notebook)
     # read once, so a settings change mid-request doesn't switch models halfway
-    chat_model = get_settings().chat_model
-    print(f"Chat model: {chat_model}")
+    settings = get_settings()
+    chat_model = settings.chat_model
+    client = get_client(settings.chat_provider)
+    print(f"Chat model: {chat_model} ({settings.chat_provider})")
 
-    queries = await enhance_query(question, chat_model)
+    try:
+        queries = await enhance_query(client, question, chat_model)
+    except ResponseError as e:
+        # the first chat call of a request, so a bad key or used-up cloud credits
+        # surface here, before streaming starts, as a message the chat can show
+        if e.status_code == 401:
+            raise HTTPException(
+                status_code=502, detail="Ollama Cloud rejected the API key"
+            )
+        raise HTTPException(status_code=502, detail=e.error)
     print(queries)
 
     seen_ids = set()
@@ -60,7 +72,6 @@ async def ask(
     async def generate() -> AsyncIterable[str]:
         yield json.dumps({"sources": citations}) + "\n"
 
-        client = AsyncClient()
         async for chunk in await client.chat(
             model=chat_model,
             messages=map_messages(conversation=conversation, context=context_text),
@@ -168,8 +179,9 @@ def build_context(collection, top_results) -> str:
     return "\n\n---\n\n".join(blocks)
 
 
-async def enhance_query(question: str, chat_model: str) -> list[str]:
-    client = AsyncClient()
+async def enhance_query(
+    client: AsyncClient, question: str, chat_model: str
+) -> list[str]:
     response: ChatResponse = await client.chat(
         model=chat_model,
         messages=[

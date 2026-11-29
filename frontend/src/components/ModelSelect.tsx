@@ -6,13 +6,16 @@ import {
   SelectValue,
 } from "./ui/select";
 import type { OllamaModel } from "@/types";
+import { supports, type Capability } from "@/lib/models";
 
 interface ModelSelectProps {
   id?: string;
   models: OllamaModel[];
-  capability: "completion" | "embedding";
+  capability: Capability;
   value: string;
   onChange: (model: string) => void;
+  disabled?: boolean;
+  placeholder?: string;
 }
 
 export function ModelSelect({
@@ -21,16 +24,15 @@ export function ModelSelect({
   capability,
   value,
   onChange,
+  disabled,
+  placeholder = "Select a model...",
 }: ModelSelectProps) {
-  // Ollama versions that don't report capabilities give [], show those everywhere
-  const options = models.filter(
-    (m) => m.capabilities.length === 0 || m.capabilities.includes(capability),
-  );
+  const options = models.filter((m) => supports(m, capability));
 
   return (
-    <Select value={value} onValueChange={onChange}>
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger id={id} className="w-full">
-        <SelectValue placeholder="Select a model..." />
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
         {options.map((m) => (

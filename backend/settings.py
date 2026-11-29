@@ -2,6 +2,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
+from backend.providers import Provider
+
 # Resolved from this file, not the cwd. Lives outside data/notebooks/, so nuke() keeps it.
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "data" / "settings.json"
 
@@ -9,6 +11,7 @@ SETTINGS_PATH = Path(__file__).resolve().parent.parent / "data" / "settings.json
 class AppSettings(BaseModel):
     # Defaults use the ":latest" names because that's how `ollama list` reports models.
     # New fields need a default, so an older settings.json still loads.
+    chat_provider: Provider = "ollama"  # where chat_model runs
     chat_model: str = "llama3.2:latest"  # answers + query rewriting
     embedding_model: str = "nomic-embed-text:latest"  # default for NEW notebooks only
 

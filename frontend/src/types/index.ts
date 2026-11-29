@@ -2,8 +2,12 @@ export interface Notebook {
   name: string;
 }
 
+// mirrors backend/providers.py Provider: where the chat model runs
+export type Provider = "ollama" | "ollama_cloud";
+
 // mirrors backend/settings.py AppSettings
 export interface AppSettings {
+  chat_provider: Provider;
   chat_model: string;
   embedding_model: string; // default for new notebooks, existing ones keep theirs
 }

@@ -2,7 +2,7 @@ import shutil
 
 from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
-from backend.routers.settings import list_installed_models
+from backend.routers.settings import list_models
 from backend.routers.sources import NOTEBOOKS_PATH
 from backend.database import get_session, engine
 from backend.models import Notebook
@@ -28,7 +28,7 @@ async def new(
     if embedding_model is None:
         # db_seed calls this directly without a model and gets the default
         embedding_model = get_settings().embedding_model
-    elif embedding_model not in {m.name for m in await list_installed_models()}:
+    elif embedding_model not in {m.name for m in await list_models()}:
         raise HTTPException(
             status_code=400, detail=f"Model not installed: {embedding_model}"
         )

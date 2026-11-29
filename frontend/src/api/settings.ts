@@ -1,4 +1,4 @@
-import type { AppSettings, OllamaModel } from "@/types";
+import type { AppSettings, OllamaModel, Provider } from "@/types";
 import { isAxiosError } from "axios";
 import api from "./client";
 
@@ -14,9 +14,28 @@ export const updateSettings = async (
   return res.data;
 };
 
-export const getModels = async (): Promise<OllamaModel[]> => {
-  const res = await api.get<OllamaModel[]>("/settings/models");
+export const getModels = async (
+  provider: Provider = "ollama",
+): Promise<OllamaModel[]> => {
+  const res = await api.get<OllamaModel[]>("/settings/models", {
+    params: { provider },
+  });
   return res.data;
+};
+
+// Last 4 characters of the saved Ollama Cloud key, null if none is saved
+export const getApiKeyHint = async (): Promise<string | null> => {
+  const res = await api.get<{ hint: string | null }>("/settings/ollama-api-key");
+  return res.data.hint;
+};
+
+// The backend checks the key against Ollama Cloud before saving it
+export const saveApiKey = async (key: string): Promise<string | null> => {
+  const res = await api.put<{ hint: string | null }>(
+    "/settings/ollama-api-key",
+    { key },
+  );
+  return res.data.hint;
 };
 
 // Turns a failed settings/models request into something to show the user
